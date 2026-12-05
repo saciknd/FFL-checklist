@@ -7,49 +7,58 @@
 <style>
   body{font-family:system-ui,sans-serif;padding:20px;max-width:600px;margin:0 auto}
   button{font-size:1.1rem;padding:12px 20px;background:#388e3c;color:#fff;
-         border:none;border-radius:8px;margin-right:8px}
+         border:none;border-radius:8px;margin-right:8px;margin-bottom:8px}
   pre{background:#f1f8e9;border:1px solid #cfe3cf;padding:12px;border-radius:8px;
       white-space:pre-wrap;word-break:break-word;font-size:.85rem;min-height:60px}
 </style>
 </head>
 <body>
 <h1>JSONP test</h1>
+<p style="color:#5b6b5c;font-size:.9rem">
+  Endpoint: <code id="url-display"></code>
+</p>
 <button id="read">Read via JSONP</button>
 <button id="write">Write via no-cors</button>
 <pre id="out">Tap a button…</pre>
 
 <script>
-var GAS_URL = 'https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec';
+var GAS_URL = 'https://script.google.com/macros/s/AKfycbyNerQPqh56BfYwwLQAsd5gRmBSI2L_aTbD1D-lqhliObpbqan0G3UzZkSzGcmC_tg/exec';
+
+document.getElementById('url-display').textContent = GAS_URL;
+
 var $out = document.getElementById('out');
 
 /* ---------- READ: JSONP ---------- */
 function jsonpRead(){
-  $out.textContent = 'Injecting script tag…';
+  $out.textContent = 'Injecting script tag…\n' + GAS_URL + '?callback=…';
+
   var cbName = 'gas_cb_' + Date.now();
   var script = document.createElement('script');
 
   var timeout = setTimeout(function(){
     cleanup();
-    $out.textContent = 'TIMEOUT after 10s.\n' +
-      'The script tag loaded but never called ' + cbName + '.\n' +
-      'Likely a redirect to a Google login page, or JSONP is blocked.';
+    $out.textContent = 'TIMEOUT after 10s.\n\n' +
+      'The <script> tag loaded but never called ' + cbName + '.\n\n' +
+      'URL used: ' + script.src + '\n\n' +
+      'Likely a redirect to a Google login page, or JSONP is blocked.\n' +
+      'Try opening the URL above directly in this browser to see what Google returns.';
   }, 10000);
 
   function cleanup(){
     clearTimeout(timeout);
-    delete window[cbName];
+    try { delete window[cbName]; } catch(e){ window[cbName] = undefined; }
     if (script.parentNode) script.parentNode.removeChild(script);
   }
 
   window[cbName] = function(data){
     cleanup();
-    $out.textContent = 'JSONP OK:\n' + JSON.stringify(data, null, 2);
+    $out.textContent = 'JSONP OK:\n\n' + JSON.stringify(data, null, 2);
   };
 
   script.onerror = function(){
     cleanup();
-    $out.textContent = 'SCRIPT LOAD FAILED.\n' +
-      'The <script> tag could not load ' + GAS_URL + '?callback=' + cbName + '\n' +
+    $out.textContent = 'SCRIPT LOAD FAILED.\n\n' +
+      'The <script> tag could not load:\n' + script.src + '\n\n' +
       'This is a hard block — JSONP will not work.';
   };
 
@@ -59,8 +68,12 @@ function jsonpRead(){
 
 /* ---------- WRITE: no-cors POST ---------- */
 function noCorsWrite(){
-  $out.textContent = 'Sending no-cors POST (fire-and-forget)…';
-  var payload = JSON.stringify({ action: 'addItem', text: 'Test from GitHub ' + new Date().toISOString() });
+  $out.textContent = 'Sending no-cors POST (fire-and-forget)…\n';
+  var payload = JSON.stringify({
+    action: 'addItem',
+    text: 'Test from GitHub ' + new Date().toISOString()
+  });
+  $out.textContent += 'Payload: ' + payload + '\n';
 
   fetch(GAS_URL, {
     method: 'POST',
@@ -69,14 +82,12 @@ function noCorsWrite(){
     body: payload
   })
   .then(function(){
-    $out.textContent = 'no-cors POST resolved (opaque response, cannot read it).\n\n' +
-      'Now checking whether the item landed in the sheet…\n' +
-      'Look at your Google Sheet directly — a row starting "Test from GitHub" ' +
-      'should appear within a second or two.';
-    setTimeout(jsonpRead, 1500); // read back to confirm
+    $out.textContent += '\nno-cors POST resolved (opaque response, cannot read it).\n\n' +
+      'Now reading back to check whether the item landed…\n';
+    setTimeout(jsonpRead, 1500);
   })
   .catch(function(err){
-    $out.textContent = 'no-cors POST failed:\n' + err;
+    $out.textContent += '\nno-cors POST failed:\n' + err;
   });
 }
 
