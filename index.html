@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Food for Life Checklist</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23388e3c'/%3E%3Cpath d='M17 33 L28 44 L47 22' fill='none' stroke='%23ffffff' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --green-900:#1e4620; --green-700:#2e7d32; --green-600:#388e3c;
+    --green-500:#4caf50; --green-100:#e8f5e9; --green-50:#f1f8e9;
+    --ink:#1b2a1c; --muted:#5b6b5c; --line:#cfe3cf;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+       background:var(--green-50);color:var(--ink);min-height:100vh}
+  #outer{max-width:720px;margin:0 auto;padding:24px 16px 80px}
+  h1{font-size:1.6rem;color:var(--green-900);margin:0 0 12px;padding:0 4px}
+  #links{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+  #links button{font:inherit;font-size:.9rem;padding:7px 12px;border-radius:8px;
+                border:1px solid var(--line);background:#fff;color:var(--green-700);cursor:pointer}
+  #links button:hover{background:var(--green-100)}
+  #status{font-size:.8rem;color:var(--muted);padding:4px 4px 8px;min-height:1.2em}
+
+  #add{display:flex;gap:8px;margin:0 0 20px}
+  #add-field{flex:1;resize:none;font:inherit;font-size:1rem;padding:12px 14px;
+             border:1px solid var(--line);border-radius:8px;background:#fff;
+             min-height:48px;outline:none}
+  #add-field:focus{border-color:var(--green-500);box-shadow:0 0 0 3px rgba(76,175,80,.15)}
+  #plus{font:inherit;font-weight:600;font-size:1rem;padding:0 20px;background:var(--green-600);
+        color:#fff;border:none;border-radius:8px;cursor:pointer}
+  #plus:hover{background:var(--green-700)}
+  #plus:disabled,#add-field:disabled{opacity:.5;cursor:not-allowed}
+
+  .section-head{display:flex;align-items:center;gap:8px;margin:18px 4px 8px;
+                font-weight:700;color:var(--green-900);font-size:1.05rem}
+  .section-head:first-of-type{margin-top:0}
+  .section-head .count{font-weight:700;font-size:.8rem;background:var(--green-100);
+                       color:var(--green-900);padding:2px 8px;border-radius:999px}
+  .section-head.done-head{color:var(--green-600)}
+  .section-head.done-head .count{background:var(--green-600);color:#fff}
+
+  ol.list{list-style:none;margin:0;padding:0}
+  ol.list li{display:flex;align-items:flex-start;gap:10px;background:#fff;
+             border:1px solid var(--line);border-radius:8px;padding:10px 12px;
+             margin-bottom:8px;transition:background .15s,border-color .15s,opacity .2s}
+  ol.list li.checked{background:var(--green-100);border-color:var(--green-500)}
+  ol.list li.checked .text{color:var(--muted);text-decoration:line-through}
+  ol.list li.pending{opacity:.45;pointer-events:none}
+
+  .check{flex:0 0 auto;width:24px;height:24px;margin-top:2px;border-radius:6px;
+         border:2px solid var(--green-500);background:#fff;cursor:pointer;position:relative}
+  .check:hover{background:var(--green-50)}
+  li.checked .check{background:var(--green-600);border-color:var(--green-600)}
+  li.checked .check::after{content:"";position:absolute;left:6px;top:2px;width:6px;height:12px;
+                           border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+
+  .body{flex:1 1 auto;min-width:0}
+  .text{font-size:1rem;line-height:1.45;white-space:pre-wrap;word-break:break-word;
+        padding:2px 4px;border-radius:4px;outline:none}
+  .text[contenteditable="true"]{background:var(--green-50);box-shadow:0 0 0 2px var(--green-100)}
+
+  .actions{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+  .actions button{font:inherit;font-size:.8rem;padding:4px 9px;border-radius:6px;cursor:pointer;
+                  border:1px solid var(--line);background:#fff;color:var(--muted)}
+  .actions button:hover{background:var(--green-100);color:var(--green-900)}
+  .actions .save{display:none;background:var(--green-600);color:#fff;border-color:var(--green-600)}
+  .actions .cancel{display:none}
+  .actions .del:hover{background:#fdecea;border-color:#f5c6c0;color:#b3261e}
+  li.editing .actions .edit{display:none}
+  li.editing .actions .save,
+  li.editing .actions .cancel{display:inline-block}
+
+  .all-done{background:#fff;border:1px solid var(--green-500);border-left:6px solid var(--green-600);
+            border-radius:8px;padding:14px;margin:0 0 8px;color:var(--green-900);font-size:1rem}
+  .empty-msg{text-align:center;color:var(--muted);padding:40px 12px;font-size:.95rem}
+  #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);
+         background:var(--green-900);color:#fff;padding:10px 16px;border-radius:8px;
+         font-size:.9rem;opacity:0;transition:opacity .2s;pointer-events:none;z-index:100;
+         max-width:90vw;text-align:center}
+  #toast.show{opacity:1}
+
+  @media (max-width:560px){
+    #outer{padding:16px 12px 60px}
+    h1{font-size:1.3rem}
+    #links button{font-size:.8rem;padding:6px 9px}
+  }
+</style>
+</head>
+<body>
+<div id="outer">
+  <h1>Food for Life Checklist</h1>
+  <div id="links">
+    <button type="button" id="refresh">↻ Refresh</button>
+    <button type="button" id="print">Print</button>
+  </div>
+  <div id="status"></div>
+
+  <form id="add" autocomplete="off">
+    <textarea id="add-field" rows="1" placeholder="Add new item (Shift+Enter for a line break)"></textarea>
+    <button type="submit" id="plus">Add</button>
+  </form>
+
+  <div id="content">Loading…</div>
+</div>
+<div id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  var GAS_URL = 'https://script.google.com/macros/s/AKfycbyNerQPqh56BfYwwLQAsd5gRmBSI2L_aTbD1D-lqhliObpbqan0G3UzZkSzGcmC_tg/exec';
+  var CACHE_KEY = 'ffl.items.v1';
+
+  var state = { items: [] };
+  var busy = false;
+
+  var $content = document.getElementById('content');
+  var $form    = document.getElementById('add');
+  var $field   = document.getElementById('add-field');
+  var $plus    = document.getElementById('plus');
+  var $status  = document.getElementById('status');
+  var $toast   = document.getElementById('toast');
+
+  function toast(msg){
+    $toast.textContent = msg;
+    $toast.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function(){ $toast.classList.remove('show'); }, 3000);
+  }
+  function setStatus(msg){ $status.textContent = msg || ''; }
+  function setBusy(b){ busy = b; $plus.disabled = b; $field.disabled = b; }
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g,function(c){
+      return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];
+    });
+  }
+
+  /* ---------- CACHE ---------- */
+  function cacheLoad(){
+    try {
+      var raw = localStorage.getItem(CACHE_KEY);
+      if(raw){ var p = JSON.parse(raw); if(p && Array.isArray(p.items)) state.items = p.items; }
+    } catch(e){}
+  }
+  function cacheSave(){
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify({ items: state.items, at: Date.now() })); } catch(e){}
+  }
+
+  /* ---------- JSONP READ ---------- */
+  function jsonpRead(){
+    return new Promise(function(resolve, reject){
+      var cbName = 'gas_cb_' + Date.now() + '_' + Math.floor(Math.random()*1000);
+      var script = document.createElement('script');
+      var done = false;
+
+      var timeout = setTimeout(function(){
+        if(done) return; done = true;
+        cleanup();
+        reject(new Error('timeout'));
+      }, 12000);
+
+      function cleanup(){
+        clearTimeout(timeout);
+        try { delete window[cbName]; } catch(e){ window[cbName] = undefined; }
+        if(script.parentNode) script.parentNode.removeChild(script);
+      }
+
+      window[cbName] = function(data){
+        if(done) return; done = true;
+        cleanup();
+        if(data && data.ok && Array.isArray(data.items)) resolve(data.items);
+        else reject(new Error((data && data.error) || 'bad response'));
+      };
+
+      script.onerror = function(){
+        if(done) return; done = true;
+        cleanup();
+        reject(new Error('script load failed'));
+      };
+
+      script.src = GAS_URL + '?callback=' + cbName + '&_=' + Date.now();
+      document.body.appendChild(script);
+    });
+  }
+
+  /* ---------- no-cors WRITE + read-back ---------- */
+  function postAction(action, extra){
+    var payload = Object.assign({ action: action }, extra || {});
+    return fetch(GAS_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    }).catch(function(){ /* opaque; ignore network reporting */ });
+  }
+
+  // Perform a write, wait briefly, then read back to confirm.
+  function writeAndConfirm(action, extra, pendingLi){
+    if(busy) return;
+    setBusy(true);
+    if(pendingLi) pendingLi.classList.add('pending');
+    setStatus('Saving…');
+
+    postAction(action, extra).then(function(){
+      // give Sheets a moment to commit
+      return new Promise(function(r){ setTimeout(r, 400); });
+    }).then(function(){
+      return jsonpRead();
+    }).then(function(items){
+      state.items = items;
+      cacheSave();
+      render();
+      setStatus('Saved · ' + new Date().toLocaleTimeString());
+      setBusy(false);
+    }).catch(function(err){
+      if(pendingLi) pendingLi.classList.remove('pending');
+      setBusy(false);
+      setStatus('Save may not have reached the sheet (' + err.message + '). Tap Refresh.');
+      toast('Save unconfirmed — tap Refresh');
+    });
+  }
+
+  /* ---------- RENDER ---------- */
+  function render(){
+    var missing = state.items.filter(function(i){ return !i.checked; });
+    var done    = state.items.filter(function(i){ return  i.checked; });
+
+    $content.innerHTML = '';
+
+    if(state.items.length === 0){
+      var p = document.createElement('div');
+      p.className = 'empty-msg';
+      p.textContent = 'No items yet — add your first food above 🌱';
+      $content.appendChild(p);
+      return;
+    }
+
+    if(missing.length > 0){
+      $content.appendChild(sectionHead('We need', missing.length, ''));
+      $content.appendChild(listFor(missing));
+    } else {
+      var banner = document.createElement('div');
+      banner.className = 'all-done';
+      banner.innerHTML = '<strong>All done! 🎉</strong> Every item is checked off — nice work.';
+      $content.appendChild(banner);
+    }
+
+    if(done.length > 0){
+      $content.appendChild(sectionHead('Done', done.length, 'done-head'));
+      $content.appendChild(listFor(done));
+    }
+  }
+
+  function sectionHead(label, count, extraClass){
+    var h = document.createElement('div');
+    h.className = 'section-head ' + extraClass;
+    h.innerHTML = escapeHtml(label) + ' <span class="count">' + count + '</span>';
+    return h;
+  }
+
+  function listFor(items){
+    var ol = document.createElement('ol');
+    ol.className = 'list';
+    items.forEach(function(it){ ol.appendChild(buildRow(it)); });
+    return ol;
+  }
+
+  function buildRow(it){
+    var li = document.createElement('li');
+    if(it.checked) li.classList.add('checked');
+
+    var check = document.createElement('button');
+    check.type = 'button';
+    check.className = 'check';
+    check.setAttribute('aria-label', it.checked ? 'Uncheck' : 'Check');
+    check.addEventListener('click', function(){
+      writeAndConfirm('toggleItem', { id: it.id }, li);
+    });
+
+    var body = document.createElement('div');
+    body.className = 'body';
+
+    var text = document.createElement('div');
+    text.className = 'text';
+    text.textContent = it.text;
+    text.contentEditable = 'false';
+    body.appendChild(text);
+
+    var actions = document.createElement('div');
+    actions.className = 'actions';
+
+    actions.appendChild(mkBtn('edit','Edit',function(){ startEdit(li,text,it); }));
+    actions.appendChild(mkBtn('save','Save',function(){ endEdit(li,text,it); }));
+    actions.appendChild(mkBtn('cancel','Cancel',function(){
+      text.textContent = it.text;
+      text.contentEditable = 'false';
+      li.classList.remove('editing');
+    }));
+    actions.appendChild(mkBtn('del','Delete',function(){
+      if(!confirm('Delete "' + it.text + '"?')) return;
+      writeAndConfirm('deleteItem', { id: it.id }, li);
+    }));
+
+    body.appendChild(actions);
+    text.addEventListener('dblclick', function(){ startEdit(li,text,it); });
+
+    li.appendChild(check);
+    li.appendChild(body);
+    return li;
+  }
+
+  function mkBtn(cls,label,fn){
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = cls; b.textContent = label;
+    b.addEventListener('click', fn);
+    return b;
+  }
+
+  function startEdit(li,text,it){
+    li.classList.add('editing');
+    text.contentEditable = 'true';
+    text.focus();
+    var r = document.createRange();
+    r.selectNodeContents(text);
+    r.collapse(false);
+    var s = window.getSelection();
+    s.removeAllRanges();
+    s.addRange(r);
+  }
+
+  function endEdit(li,text,it){
+    var v = text.textContent.replace(/\u00a0/g,' ').trim();
+    if(!v || v === it.text){
+      text.textContent = it.text;
+      text.contentEditable = 'false';
+      li.classList.remove('editing');
+      return;
+    }
+    li.classList.remove('editing');
+    text.contentEditable = 'false';
+    writeAndConfirm('updateItem', { id: it.id, text: v }, li);
+  }
+
+  /* ---------- ADD ---------- */
+  $form.addEventListener('submit', function(e){
+    e.preventDefault();
+    if(busy) return;
+    var v = $field.value.replace(/\u00a0/g,' ').trim();
+    if(!v) return;
+    writeAndConfirm('addItem', { text: v }, null);
+    $field.value = '';
+    $field.style.height = 'auto';
+  });
+
+  $field.addEventListener('keydown', function(e){
+    if(e.key === 'Enter' && !e.shiftKey){
+      e.preventDefault();
+      $form.dispatchEvent(new Event('submit',{cancelable:true,bubbles:true}));
+    }
+  });
+  $field.addEventListener('input', function(){
+    this.style.height = 'auto';
+    this.style.height = Math.min(this.scrollHeight,140) + 'px';
+  });
+
+  /* ---------- REFRESH / PRINT ---------- */
+  document.getElementById('refresh').addEventListener('click', function(){
+    if(busy) return;
+    setBusy(true); setStatus('Refreshing…');
+    jsonpRead().then(function(items){
+      state.items = items; cacheSave(); render();
+      setStatus('Refreshed · ' + new Date().toLocaleTimeString());
+      setBusy(false);
+    }).catch(function(err){
+      setBusy(false);
+      setStatus('Could not reach the sheet (' + err.message + '). Showing last saved list.');
+      toast('Offline — showing cached list');
+    });
+  });
+
+  document.getElementById('print').addEventListener('click', function(){ window.print(); });
+
+  /* ---------- BOOT ---------- */
+  cacheLoad();
+  if(state.items.length){ render(); setStatus('Showing saved list…'); }
+  setBusy(true);
+  jsonpRead().then(function(items){
+    state.items = items; cacheSave(); render();
+    setStatus('Loaded · ' + new Date().toLocaleTimeString());
+    setBusy(false);
+  }).catch(function(err){
+    setBusy(false);
+    if(state.items.length){ setStatus('Offline — showing saved list. (' + err.message + ')'); }
+    else {
+      $content.innerHTML = '<div class="all-done" style="border-left-color:#b3261e;color:#b3261e">' +
+        '<strong>Could not load list:</strong> ' + escapeHtml(err.message) + '</div>';
+      setStatus('Tap Refresh to try again.');
+    }
+  });
+})();
+</script>
+</body>
+</html>
