@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GAS JSONP test</title>
+<style>
+  body{font-family:system-ui,sans-serif;padding:20px;max-width:600px;margin:0 auto}
+  button{font-size:1.1rem;padding:12px 20px;background:#388e3c;color:#fff;
+         border:none;border-radius:8px;margin-right:8px}
+  pre{background:#f1f8e9;border:1px solid #cfe3cf;padding:12px;border-radius:8px;
+      white-space:pre-wrap;word-break:break-word;font-size:.85rem;min-height:60px}
+</style>
+</head>
+<body>
+<h1>JSONP test</h1>
+<button id="read">Read via JSONP</button>
+<button id="write">Write via no-cors</button>
+<pre id="out">Tap a button…</pre>
+
+<script>
+var GAS_URL = 'https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec';
+var $out = document.getElementById('out');
+
+/* ---------- READ: JSONP ---------- */
+function jsonpRead(){
+  $out.textContent = 'Injecting script tag…';
+  var cbName = 'gas_cb_' + Date.now();
+  var script = document.createElement('script');
+
+  var timeout = setTimeout(function(){
+    cleanup();
+    $out.textContent = 'TIMEOUT after 10s.\n' +
+      'The script tag loaded but never called ' + cbName + '.\n' +
+      'Likely a redirect to a Google login page, or JSONP is blocked.';
+  }, 10000);
+
+  function cleanup(){
+    clearTimeout(timeout);
+    delete window[cbName];
+    if (script.parentNode) script.parentNode.removeChild(script);
+  }
+
+  window[cbName] = function(data){
+    cleanup();
+    $out.textContent = 'JSONP OK:\n' + JSON.stringify(data, null, 2);
+  };
+
+  script.onerror = function(){
+    cleanup();
+    $out.textContent = 'SCRIPT LOAD FAILED.\n' +
+      'The <script> tag could not load ' + GAS_URL + '?callback=' + cbName + '\n' +
+      'This is a hard block — JSONP will not work.';
+  };
+
+  script.src = GAS_URL + '?callback=' + cbName + '&_=' + Date.now();
+  document.body.appendChild(script);
+}
+
+/* ---------- WRITE: no-cors POST ---------- */
+function noCorsWrite(){
+  $out.textContent = 'Sending no-cors POST (fire-and-forget)…';
+  var payload = JSON.stringify({ action: 'addItem', text: 'Test from GitHub ' + new Date().toISOString() });
+
+  fetch(GAS_URL, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: payload
+  })
+  .then(function(){
+    $out.textContent = 'no-cors POST resolved (opaque response, cannot read it).\n\n' +
+      'Now checking whether the item landed in the sheet…\n' +
+      'Look at your Google Sheet directly — a row starting "Test from GitHub" ' +
+      'should appear within a second or two.';
+    setTimeout(jsonpRead, 1500); // read back to confirm
+  })
+  .catch(function(err){
+    $out.textContent = 'no-cors POST failed:\n' + err;
+  });
+}
+
+document.getElementById('read').addEventListener('click', jsonpRead);
+document.getElementById('write').addEventListener('click', noCorsWrite);
+</script>
+</body>
+</html>
