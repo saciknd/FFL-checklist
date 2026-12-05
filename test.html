@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GAS fetch test</title>
+<style>
+  body{font-family:system-ui,sans-serif;padding:20px;max-width:600px;margin:0 auto}
+  button{font-size:1.1rem;padding:12px 20px;background:#388e3c;color:#fff;border:none;border-radius:8px}
+  pre{background:#f1f8e9;border:1px solid #cfe3cf;padding:12px;border-radius:8px;
+      white-space:pre-wrap;word-break:break-word;font-size:.85rem}
+</style>
+</head>
+<body>
+<h1>Fetch test</h1>
+<button id="go">Call getItems</button>
+<pre id="out">Tap the button…</pre>
+
+<script>
+var GAS_URL = 'https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec';
+
+document.getElementById('go').addEventListener('click', function(){
+  var out = document.getElementById('out');
+  out.textContent = 'Calling…';
+
+  fetch(GAS_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action: 'getItems' })
+  })
+  .then(function(r){
+    out.textContent = 'HTTP ' + r.status + ' ' + r.statusText + '\nReading body…';
+    return r.text();
+  })
+  .then(function(text){
+    out.textContent = text;
+  })
+  .catch(function(err){
+    out.textContent = 'FETCH FAILED:\n' + err + '\n\n' +
+      'If this says "Failed to fetch" or shows a redirect to accounts.google.com, ' +
+      'the approach will not work from this browser/account.';
+  });
+});
+</script>
+</body>
+</html>
