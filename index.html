@@ -149,7 +149,7 @@
   function flash(li, ok){
     if(!li) return;
     li.classList.remove('flash-ok','flash-bad');
-    void li.offsetWidth; // restart animation
+    void li.offsetWidth;
     li.classList.add(ok ? 'flash-ok' : 'flash-bad');
     setTimeout(function(){ li.classList.remove('flash-ok','flash-bad'); }, 900);
   }
