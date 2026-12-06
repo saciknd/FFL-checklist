@@ -21,6 +21,8 @@
   #links button{font:inherit;font-size:.9rem;padding:7px 12px;border-radius:8px;
                 border:1px solid var(--line);background:#fff;color:var(--green-700);cursor:pointer}
   #links button:hover{background:var(--green-100)}
+  #links button#uncheck-all{border-color:var(--green-600);color:var(--green-700);font-weight:600}
+  #links button#uncheck-all:hover{background:var(--green-600);color:#fff}
   #status{font-size:.8rem;color:var(--muted);padding:4px 4px 8px;min-height:1.2em}
 
   #add{display:flex;gap:8px;margin:0 0 20px}
@@ -48,6 +50,10 @@
   ol.list li.checked{background:var(--green-100);border-color:var(--green-500)}
   ol.list li.checked .text{color:var(--muted);text-decoration:line-through}
   ol.list li.pending{opacity:.45;pointer-events:none}
+  ol.list li.flash-ok{animation:flashOk .8s ease-out}
+  ol.list li.flash-bad{animation:flashBad .8s ease-out}
+  @keyframes flashOk{0%{background:#c8e6c9}100%{background:#fff}}
+  @keyframes flashBad{0%{background:#fdecea;border-color:#b3261e}100%{background:#fff}}
 
   .check{flex:0 0 auto;width:24px;height:24px;margin-top:2px;border-radius:6px;
          border:2px solid var(--green-500);background:#fff;cursor:pointer;position:relative}
@@ -94,6 +100,7 @@
   <div id="links">
     <button type="button" id="refresh">↻ Refresh</button>
     <button type="button" id="print">Print</button>
+    <button type="button" id="uncheck-all" style="display:none">Uncheck all</button>
   </div>
   <div id="status"></div>
 
@@ -116,12 +123,13 @@
   var state = { items: [] };
   var busy = false;
 
-  var $content = document.getElementById('content');
-  var $form    = document.getElementById('add');
-  var $field   = document.getElementById('add-field');
-  var $plus    = document.getElementById('plus');
-  var $status  = document.getElementById('status');
-  var $toast   = document.getElementById('toast');
+  var $content  = document.getElementById('content');
+  var $form     = document.getElementById('add');
+  var $field    = document.getElementById('add-field');
+  var $plus     = document.getElementById('plus');
+  var $status   = document.getElementById('status');
+  var $toast    = document.getElementById('toast');
+  var $uncheck  = document.getElementById('uncheck-all');
 
   function toast(msg){
     $toast.textContent = msg;
@@ -136,6 +144,14 @@
     return String(s).replace(/[&<>"']/g,function(c){
       return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];
     });
+  }
+
+  function flash(li, ok){
+    if(!li) return;
+    li.classList.remove('flash-ok','flash-bad');
+    void li.offsetWidth; // restart animation
+    li.classList.add(ok ? 'flash-ok' : 'flash-bad');
+    setTimeout(function(){ li.classList.remove('flash-ok','flash-bad'); }, 900);
   }
 
   /* ---------- CACHE ---------- */
@@ -186,7 +202,7 @@
     });
   }
 
-  /* ---------- no-cors WRITE + read-back ---------- */
+  /* ---------- WRITE + read-back ---------- */
   function postAction(action, extra){
     var payload = Object.assign({ action: action }, extra || {});
     return fetch(GAS_URL, {
@@ -194,18 +210,16 @@
       mode: 'no-cors',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(payload)
-    }).catch(function(){ /* opaque; ignore network reporting */ });
+    }).catch(function(){ /* opaque; ignore */ });
   }
 
-  // Perform a write, wait briefly, then read back to confirm.
-  function writeAndConfirm(action, extra, pendingLi){
+  function writeAndConfirm(action, extra, pendingLi, successStatus){
     if(busy) return;
     setBusy(true);
     if(pendingLi) pendingLi.classList.add('pending');
     setStatus('Saving…');
 
     postAction(action, extra).then(function(){
-      // give Sheets a moment to commit
       return new Promise(function(r){ setTimeout(r, 400); });
     }).then(function(){
       return jsonpRead();
@@ -213,13 +227,15 @@
       state.items = items;
       cacheSave();
       render();
-      setStatus('Saved · ' + new Date().toLocaleTimeString());
+      if(pendingLi) flash(pendingLi, true);
+      setStatus(successStatus || ('Saved · ' + new Date().toLocaleTimeString()));
       setBusy(false);
     }).catch(function(err){
       if(pendingLi) pendingLi.classList.remove('pending');
+      if(pendingLi) flash(pendingLi, false);
       setBusy(false);
-      setStatus('Save may not have reached the sheet (' + err.message + '). Tap Refresh.');
-      toast('Save unconfirmed — tap Refresh');
+      setStatus('Couldn\u2019t confirm \u2014 tap \u21bb Refresh to check.');
+      toast('Save unconfirmed \u2014 tap Refresh');
     });
   }
 
@@ -235,6 +251,7 @@
       p.className = 'empty-msg';
       p.textContent = 'No items yet — add your first food above 🌱';
       $content.appendChild(p);
+      $uncheck.style.display = 'none';
       return;
     }
 
@@ -252,6 +269,8 @@
       $content.appendChild(sectionHead('Done', done.length, 'done-head'));
       $content.appendChild(listFor(done));
     }
+
+    $uncheck.style.display = (missing.length === 0) ? '' : 'none';
   }
 
   function sectionHead(label, count, extraClass){
@@ -366,7 +385,7 @@
     this.style.height = Math.min(this.scrollHeight,140) + 'px';
   });
 
-  /* ---------- REFRESH / PRINT ---------- */
+  /* ---------- REFRESH / PRINT / UNCHECK ALL ---------- */
   document.getElementById('refresh').addEventListener('click', function(){
     if(busy) return;
     setBusy(true); setStatus('Refreshing…');
@@ -376,12 +395,18 @@
       setBusy(false);
     }).catch(function(err){
       setBusy(false);
-      setStatus('Could not reach the sheet (' + err.message + '). Showing last saved list.');
-      toast('Offline — showing cached list');
+      setStatus('Couldn\u2019t reach the sheet \u2014 showing last saved list.');
+      toast('Offline \u2014 showing cached list');
     });
   });
 
   document.getElementById('print').addEventListener('click', function(){ window.print(); });
+
+  $uncheck.addEventListener('click', function(){
+    if(busy) return;
+    if(!confirm('Uncheck all ' + state.items.length + ' items?')) return;
+    writeAndConfirm('uncheckAll', {}, null, 'All items reset · ' + new Date().toLocaleTimeString());
+  });
 
   /* ---------- BOOT ---------- */
   cacheLoad();
@@ -393,7 +418,7 @@
     setBusy(false);
   }).catch(function(err){
     setBusy(false);
-    if(state.items.length){ setStatus('Offline — showing saved list. (' + err.message + ')'); }
+    if(state.items.length){ setStatus('Offline \u2014 showing saved list. (' + err.message + ')'); }
     else {
       $content.innerHTML = '<div class="all-done" style="border-left-color:#b3261e;color:#b3261e">' +
         '<strong>Could not load list:</strong> ' + escapeHtml(err.message) + '</div>';
